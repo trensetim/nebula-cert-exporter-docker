@@ -1,0 +1,25 @@
+# Build artefacts and local caches
+build/
+out/
+*.swp
+*.bak
+*.tmp
+*.temp
+*.db
+*.zip
+
+# Developer individual local files
+.local
+
+# Filesystem
+.DS_Store
+
+# Logfiles
+*.log
+
+# Python
+**/__pycache__/**
+
+# Please review https://github.com/github/gitignore
+# and add the templates specific to your language or framework
+# or create a gitignore using https://www.toptal.com/developers/gitignore
