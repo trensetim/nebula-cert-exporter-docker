@@ -1,118 +1,154 @@
 #!/usr/bin/env python3
 
-from typing import Generator, Iterable
-import re
-from http_server import HttpRequest, HttpResponse, HTTPStatus, HttpParseException
-from nebula_cli import NebulaCli
+import os
+from typing import Generator
+from abc import abstractmethod
+from nebula_cli import NebulaCert, NebulaCli
+from prometheus_client.core import Metric, GaugeMetricFamily, InfoMetricFamily
+from prometheus_client.registry import Collector
 
-class Metric:
-    name: str
-    description: str = ""
-    metric_type: str = "gauge"    # e.g., gauge, counter
-    labels: dict[str, str]
-    value: float
-    def __init__(self, name: str, description: str, metric_type: str, labels: dict[str, str], value: float):
-        self.name = name
-        self.description = description
-        self.metric_type = metric_type
-        self.labels = labels
-        self.value = value
+class NebulaCertFilefilter:
+    @abstractmethod
+    def matches(self, path: str) -> bool:
+        pass
 
-class NebulaExporter:
+class DefaultNebulaCertFilefilter(NebulaCertFilefilter):
+    def matches(self, path: str) -> bool:
+        return path.endswith(".crt") or path.endswith(".pem")
+
+class NebulaCertFileStats:
+    path: str
+    size: int
+    mtime: float
+
+class NebulaMetricFamilySet:
+    _labels = ["path", "fingerprint"]
+    file_read_error: GaugeMetricFamily
+    file_size: GaugeMetricFamily
+    file_mtime: GaugeMetricFamily
+
+    name: InfoMetricFamily
+
+    not_before: GaugeMetricFamily
+    not_after: GaugeMetricFamily
+    is_ca: GaugeMetricFamily
+
+    def __init__(self):
+        self.file_read_error = GaugeMetricFamily(
+            name="nebulacertificate_file_read_error",
+            unit="info",
+            documentation="Information metric whether an error occurred while reading the certificate file",
+            labels=["path", "error"]
+        )
+        self.file_size = GaugeMetricFamily(
+            name="nebulacertificate_file_size",
+            unit="bytes",
+            documentation="The size of the certificate file in bytes",
+            labels=["path"]
+        )
+        self.file_mtime = GaugeMetricFamily(
+            name="nebulacertificate_file_mtime",
+            unit="seconds",
+            documentation="The last modification time of the certificate file",
+            labels=["path"]
+        )
+        self.name = InfoMetricFamily(
+            name="nebulacertificate_name",
+            documentation="The certified subject name",
+            labels=NebulaMetricFamilySet._labels
+        )
+        self.not_before = GaugeMetricFamily(
+            name="nebulacertificate_not_before_timestamp",
+            documentation="The timestamp when the certificate becomes valid",
+            unit="seconds",
+            labels=NebulaMetricFamilySet._labels
+        )
+        self.not_after = GaugeMetricFamily(
+            name="nebulacertificate_not_after_timestamp",
+            documentation="The timestamp when the certificate expires",
+            unit="seconds",
+            labels=NebulaMetricFamilySet._labels
+        )
+        self.is_ca = GaugeMetricFamily(
+            name="nebulacertificate_is_ca",
+            documentation="Whether the certificate is a CA certificate",
+            labels=NebulaMetricFamilySet._labels
+        )
+
+    def _get_samples_labels(self, path: str, cert: NebulaCert) -> list[str]:
+        return [path, cert.fingerprint]
+
+    def _get_stats_labels(self, path: str) -> list[str]:
+        return [path, ""]
+
+    def add_stats(self, filepath: str, stats: NebulaCertFileStats):
+        labels = self._get_stats_labels(filepath)
+        self.file_size.add_metric(value=stats.size, labels=labels)
+        self.file_mtime.add_metric(value=stats.mtime, labels=labels)
+
+    def add_samples(self, filepath: str, cert: NebulaCert):
+        labels = self._get_samples_labels(filepath, cert)
+        self.not_before.add_metric(value=cert.not_before.timestamp(), labels=labels)
+        self.not_after.add_metric(value=cert.not_after.timestamp(), labels=labels)
+        self.is_ca.add_metric(value=1 if cert.is_ca else 0, labels=labels)
+        self.file_read_error.add_metric(value=0, labels=([filepath, ""]))
+
+    def add_error(self, filepath: str, error: Exception):
+        error_text: str = "unknown"
+        if error.args is not None and len(error.args) > 0:
+            error_text = str(error.args[0])
+        elif error is not None:
+            error_text = str(error)
+        labels = [filepath, error_text]
+        self.file_read_error.add_metric(value=1, labels=labels)
+
+    def all(self) -> Generator[Metric, None, None]:
+        yield self.file_read_error
+        yield self.file_size
+        yield self.file_mtime
+        yield self.name
+        yield self.not_before
+        yield self.not_after
+        yield self.is_ca
+
+class NebulaExporter(Collector):
     certs_directory: str = "."
+    certs_filefilter: NebulaCertFilefilter = DefaultNebulaCertFilefilter()
     cli: NebulaCli
 
     def __init__(self, cli: NebulaCli, certs_directory: str = "."):
         self.cli = cli
         self.certs_directory = certs_directory
 
-    def on_metrics(self, cert_path: str) -> Generator[Metric]:
-        cert = self.cli.load_nebula_cert(self.certs_directory + "/" + cert_path)
-        yield Metric(
-                name="nebula_cert_not_before_timestamp",
-                metric_type="gauge",
-                description="The timestamp when the certificate becomes valid",
-                labels={"cert": cert.name, "fingerprint": cert.fingerprint},
-                value=cert.not_before.timestamp()
-            )
-        yield Metric(
-                name="nebula_cert_not_after_timestamp",
-                metric_type="gauge",
-                description="The timestamp when the certificate expires",
-                labels={"cert": cert.name, "fingerprint": cert.fingerprint},
-                value=cert.not_after.timestamp()
-            )
-        yield Metric(
-                name="nebula_cert_is_ca",
-                metric_type="gauge",
-                description="Whether the certificate is a CA certificate",
-                labels={"cert": cert.name, "fingerprint": cert.fingerprint},
-                value=1.0 if cert.is_ca else 0.0
-            )
-
-class NebulaExporterHttpHandler:
-    exporter: NebulaExporter
-
-    def __init__(self, exporter: NebulaExporter):
-        self.exporter = exporter
-
-    def _parse_target(self, request: HttpRequest) -> str:
-        target = request.query_params.get("target", "ca.crt").strip()
-        if not target.endswith(".crt"):
-            target += ".crt"
-
-        # Validation to prevent directory traversal and invalid characters
-        if not target:
-            raise HttpParseException(HTTPStatus.NOT_ACCEPTABLE)
-        if not re.match(r'^[a-zA-Z0-9\-_/\. ]+$', target):
-            raise HttpParseException(HTTPStatus.NOT_ACCEPTABLE)
-        if ".." in target:
-            raise HttpParseException(HTTPStatus.NOT_ACCEPTABLE)
-        if re.search(r'\./', target) is not None or re.search(r'//', target) is not None:
-            raise HttpParseException(HTTPStatus.NOT_ACCEPTABLE)
-        if re.search(r'\s+', target) is not None:
-            raise HttpParseException(HTTPStatus.NOT_ACCEPTABLE)
-        if target.startswith("/") or target.endswith("/") or target.startswith(".") or target.endswith("."):
-            raise HttpParseException(HTTPStatus.NOT_ACCEPTABLE)
-        if len(target) > (2**(16-1))-1:
-            raise HttpParseException(HTTPStatus.NOT_ACCEPTABLE)
-
-        return target
-
-    def _render(self, metrics: Iterable[Metric]) -> str:
-        lines = []
-        for metric in metrics:
-            if metric.description:
-                lines.append(f"# HELP {metric.name} {metric.description}")
-            if metric.metric_type:
-                lines.append(f"# TYPE {metric.name} {metric.metric_type}")
-            label_str = ",".join(f'{k}="{v}"' for k, v in metric.labels.items())
-            if label_str:
-                lines.append(f'{metric.name}{{{label_str}}} {metric.value}')
-        return "\n".join(lines).encode('utf-8')
-
-    def on_get(self, request: HttpRequest) -> HttpResponse:
-        if request.path != "/metrics":
-            return HttpResponse(
-                status=HTTPStatus.NOT_FOUND,
-                headers={"Content-Type": "text/plain"},
-                body=b"Not Found"
-            )
-
-        target = "ca.crt"
+    def _process_cert(self, full_path: str, metrics: NebulaMetricFamilySet):
+        relative_path = os.path.relpath(full_path, self.certs_directory)
+        stats = NebulaCertFileStats()
         try:
-            target = self._parse_target(request)
-        except HttpParseException as e:
-            return HttpResponse(
-                status=e.suggested_status,
-                headers={"Content-Type": "text/plain"},
-                body=b"Query parameter 'target' is invalid"
-            )
+            stat = os.stat(full_path)
+            stats.size = stat.st_size
+            stats.mtime = stat.st_mtime
+        except Exception as e:
+            metrics.add_error(relative_path, e)
+            return
+        metrics.add_stats(relative_path, stats)
 
-        metrics = self.exporter.on_metrics(target)
-        response_body = self._render(metrics)
-        return HttpResponse(
-            status=HTTPStatus.OK,
-            headers={"Content-Type": "text/plain"},
-            body=response_body
-        )
+        cert: NebulaCert
+        try:
+            cert = self.cli.load_nebula_cert(full_path)
+        except Exception as e:
+            metrics.add_error(relative_path, e)
+            return
+        metrics.add_samples(relative_path, cert)
+
+    def _walk_certs(self, metrics: NebulaMetricFamilySet):
+        for directory, _, files in os.walk(self.certs_directory):
+            for f in files:
+                path = os.path.join(directory, f)
+                if not self.certs_filefilter.matches(path):
+                    continue
+                self._process_cert(path, metrics)
+
+    def collect(self) -> Generator[Metric, None, None]:
+        metrics = NebulaMetricFamilySet()
+        self._walk_certs(metrics)
+        yield from metrics.all()

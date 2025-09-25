@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 
 import os
-from http_server import Webserver
+import signal
+from threading import Event
 from nebula_cli import NebulaCli
-from nebula_exporter import NebulaExporter, NebulaExporterHttpHandler
+from nebula_exporter import NebulaExporter
+from prometheus_client.core import REGISTRY
+from prometheus_client import start_http_server
 
 if __name__ == "__main__":
     bind_ip = os.environ.get("BIND_IP", "0.0.0.0")
@@ -13,6 +16,13 @@ if __name__ == "__main__":
 
     cli = NebulaCli(binaries_location=binaries_location)
     impl = NebulaExporter(cli=cli, certs_directory=certs_directory)
-    http_handler = NebulaExporterHttpHandler(exporter=impl)
-    server = Webserver(bind_address=(bind_ip, bind_port), on_get=http_handler.on_get)
-    server.run()
+    REGISTRY.register(impl)
+
+    shutdown_event = Event()
+    signal.signal(signal.SIGINT, lambda s, f: shutdown_event.set())
+    signal.signal(signal.SIGTERM, lambda s, f: shutdown_event.set())
+
+    server, thread = start_http_server(bind_port, addr=bind_ip, registry=REGISTRY)
+    shutdown_event.wait()
+    server.shutdown()
+    thread.join()
