@@ -3,23 +3,6 @@ A [Prometheus](https://prometheus.io)-exporter for [Nebula](https://nebula.defin
 # Usage
 The exporter provides prometheus-compatible metrics on an http endpoint from a nebula certificate on the local filesystem.
 
-## Call-Convention
-```
-http://<exporter-address-and-port>/metrics?target=<path>
-```
-
-### Parameters
-- `target`
-  REQUIRED
-  A relative filesystem path to the certificate that is to be introspected.
-  Will get suffixed with `.crt` if not already given.
-  Hint: Requires URL-encoding
-
-### Example
-```
-https://example.com:9999/metrics?target=mynetwork%2Fca
-```
-
 ## Configuration
 All configuration can be supplied via environment variables
 
@@ -35,6 +18,18 @@ All configuration can be supplied via environment variables
 - `CERTS_DIRECTORY`
   `Default=.`
   Where the nebula certificates are placed (eg. ...mounted to).
+- `INCLUDE_SYSTEM_METRICS`
+  `Default=false`
+  Whether to include the python GC, Platform and Process metrics that the prometheus SDK ships by default.
+  Needs to be set to `true` (matching that case) to enable them.
+- `PREFIX`
+  `Default=nebulacertificate`
+  The prefix for all generated nebula-specific metrics (if the system metrics are enabled, they do not carry that prefix).
+  Cannot be omitted.
+
+## Mounting the certificates
+The `CERTS_DIRECTORY` is walked recursively to find all certificate files in there.
+Currently there is only one `NebulaCertFilefilter` implemented, which includes all files in there, which match `*.(pem|crt)`.
 
 ### Docker Image Configuration
 The container image will
@@ -44,21 +39,32 @@ The container image will
 - run as user `1001:1001` (thus, the certificates need to be readable by that user).
 
 ## Docker Image Tags
-The image tag format is `:VERSION-NEBULAVERSION-PLATFORM-ARCH` where:
+The image tag format is `:VERSION-PLATFORM-ARCH` where:
 - `VERSION` is the version of this binary, or `latest`
-- `NEBULAVERSION` is the version of the nebula binaries, or `latest` (as of the build of that image).
 - `PLATFORM` is `linux`, nothing else supported right now.
 - `ARCH` is the CPU architecture. Can be omitted to target a multi-arch image.
 
-The `:latest` equals `:latest-latest-linux` (multiarch).
+The `:latest` equals `:latest-linux` (multiarch).
 
 # Metrics
-- `nebula_cert_is_ca` Either 0 or 1 depending on if that cert represents a CA.
-- `nebula_cert_not_before_timestamp` Posix-Timestamp
-- `nebula_cert_not_after_timestamp` Posix-Timestamp
+
+All metrics are prefixed according to the [configuration](#configuration).
+
+- `not_before_timestamp_seconds` posix timestamp of the certificate validity
+- `not_after_timestamp_seconds` posix timestamp of the certificate validity
+- `is_ca` either 0 or 1 depending on if that cert represents a CA
+- `name_info` always 1; carries a "name" label with the human-readable name
+- `ip_info` always 1; carries an "ip" label with the CIDR-notation of the address (and subnet) that the certificate is signed for
+- `subnet_info` always 1; carries a "subnet" label with its CIDR notation; gets repeated for all subnet the certificate expresses
+- `group_info` always 1; carries a "group" label; gets repeated for all subnet the certificate expresses
+- `file_read_error_info` either 0 or 1 if there was an I/O error when reading the certificate, or decoding failed. has an "error" label for the message
+- `file_size_bytes` the certificate file size, if the file is `stat`-able
+- `file_mtime_seconds` the posix last modification time of the certificate file, if the file is `stat`-able
 
 Hint: A Posix-Timestamp is "SECONDS since EPOCH", as a floating point number.
 
 On all these metrics, the following labels will be added:
-- `cert_name` The human-readable name of the certificate
+- `path` The relative filename starting from the `CERTS_DIRECTORY`
+
+On all non-`file_`-metrics, there are the following labels additionally:
 - `fingerprint` The fingerprint of the certificate
