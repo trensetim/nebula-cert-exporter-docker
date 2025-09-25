@@ -23,6 +23,7 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda s, f: shutdown_event.set())
 
     server, thread = start_http_server(bind_port, addr=bind_ip, registry=REGISTRY)
+    print(f"Up. (Listening on {bind_ip}:{bind_port})")
     shutdown_event.wait()
     server.shutdown()
     thread.join()
