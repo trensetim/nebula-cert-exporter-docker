@@ -1,0 +1,16 @@
+services:
+- name: docker:dind
+
+before_script:
+- docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+
+build_image:
+  only:
+    refs:
+    - main
+  tags:
+  - docker
+  script:
+  - chmod +x .gitlab-ci.build.sh
+  - apk add --no-cache bash
+  - bash .gitlab-ci.build.sh
