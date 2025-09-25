@@ -38,6 +38,17 @@ The container image will
 - expect the certificates to get mounted on `CERTS_DIRECTORY=/nebula-certs`.
 - run as user `1001:1001` (thus, the certificates need to be readable by that user).
 
+## Adjusting the user on downstream images
+
+```dockerfile
+# Dockerfile
+ARG USER=1002:1002
+USER 0:0
+RUN chown -R ${USER} ${INSTALL_DIR}
+RUN chown -R ${USER} ${CERTS_DIRECTORY}
+USER ${USER}
+```
+
 ## Docker Image Tags
 The image tag format is `:VERSION-PLATFORM-ARCH` where:
 - `VERSION` is the version of this binary, or `latest`
