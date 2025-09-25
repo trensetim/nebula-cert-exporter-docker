@@ -1,6 +1,5 @@
 NEBULA_VERSIONs=(1.6.0 1.6.1 1.7.0 1.7.1 1.7.2 1.9.4)
 ARCHs=(amd64 arm32v7)
-NEBULA_ARCHs=(amd64 arm-7)
 DOCKER_ARCHs=(amd64 linux/arm/v7)
 
 LATEST_NEBULA_VERSION=1.9.4
@@ -12,19 +11,17 @@ for nv in ${!NEBULA_VERSIONs[@]}
 do
     NEBULA_VERSION=${NEBULA_VERSIONs[$nv]}
     MULTIARCH_AMEND_CMD=""
-    
+
     for a in ${!ARCHs[@]}
     do
         ARCH=${ARCHs[$a]}
-        NEBULA_ARCH=${NEBULA_ARCHs[$a]}
         DOCKER_ARCH=${DOCKER_ARCHs[$a]}
 
-        echo "building docker image for NEBULA_VERSION=$NEBULA_VERSION, ARCH=$ARCH, NEBULA_ARCH=$NEBULA_ARCH, DOCKER_ARCH=$DOCKER_ARCH"
+        echo "building docker image for NEBULA_VERSION=$NEBULA_VERSION, ARCH=$ARCH, DOCKER_ARCH=$DOCKER_ARCH"
         docker buildx build -t $CI_REGISTRY/$CI_PROJECT_PATH:$VERSION-$NEBULA_VERSION-linux-$ARCH \
             -f Dockerfile-linux \
             --build-arg NEBULA_VERSION=$NEBULA_VERSION \
             --build-arg ARCH=$ARCH \
-            --build-arg NEBULA_ARCH=$NEBULA_ARCH \
             --build-arg VERSION=$VERSION \
             --platform $DOCKER_ARCH \
             .
