@@ -79,3 +79,9 @@ On all these metrics, the following labels will be added:
 
 On all non-`file_`-metrics, there are the following labels additionally:
 - `fingerprint` The fingerprint of the certificate
+
+# Grafana Dashboard
+
+You can import a ready-made dashboard from [src/main/grafana/example.dashboard.json](./src/main/grafana/example.dashboard.json).
+
+![Example Grafana Dashboard](./src/docs/example.grafanadashboard.screenshot.png)
