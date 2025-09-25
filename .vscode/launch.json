@@ -1,0 +1,17 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "debug",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/src/main/python/main.py",
+        "console": "integratedTerminal",
+        "env": {
+          "BIND_IP": "0.0.0.0",
+          "BIND_PORT": "8080",
+          "BINARIES_LOCATION": "./build/bin"
+        }
+      }
+    ]
+  }

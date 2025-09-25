@@ -1,0 +1,60 @@
+# version of this application
+ARG VERSION=0.0.0
+# version of the bundled nebula binary
+ARG NEBULA_VERSION=1.9.4
+# nebula uses a slightly different name for the same architecture, so define both the names
+#  for the download url as well as the real architecture name. eg.:
+#   arm32v7 = arm-7
+#   i386 = 386
+ARG ARCH=amd64
+ARG NEBULA_ARCH=amd64
+
+
+FROM docker-registry.timtrense.com/tim/nebula-docker:${NEBULA_VERSION}-linux-${NEBULA_ARCH} AS build
+ARG NEBULA_VERSION
+ARG ARCH
+ARG NEBULA_ARCH
+
+FROM python:3-alpine
+ARG VERSION
+ARG NEBULA_VERSION
+ARG ARCH
+ARG NEBULA_ARCH
+ARG INSTALL_DIR=/opt/nebula-exporter/${VERSION}
+ARG CERTS_DIRECTORY=/nebula-certs
+ARG USER="1001:1001"
+ARG BIND_IP=0.0.0.0
+ARG BIND_PORT=8080
+
+# create application directory
+RUN mkdir -p ${INSTALL_DIR}
+WORKDIR ${INSTALL_DIR}
+USER ${USER}
+
+# provide mountpoint for the certs to inspect
+RUN mkdir -p ${CERTS_DIRECTORY}
+ENV CERTS_DIRECTORY=${CERTS_DIRECTORY}
+
+# link "latest" to install dir
+RUN ln -s ${INSTALL_DIR} /opt/nebula-exporter/latest
+
+# link binaries to /usr/local/bin
+RUN ln -s /opt/nebula-exporter/latest/nebula-exporter /usr/local/bin
+
+# copy nebula binaries
+ENV BINARIES_LOCATION=/usr/local/bin
+COPY --from=build /usr/bin/nebula /usr/local/bin/nebula
+COPY --from=build /usr/bin/nebula-cert /usr/local/bin/nebula-cert
+
+# copy implementation
+COPY ./src/main/python/ ${INSTALL_DIR}
+
+# link main binary
+RUN ln -s main.py ${INSTALL_DIR}/nebula-exporter
+
+# expose the metrics http port
+ENV BIND_IP=${BIND_IP}
+ENV BIND_PORT=${BIND_PORT}
+EXPOSE ${BIND_PORT}/tcp
+
+ENTRYPOINT ["/usr/local/bin/nebula-exporter"]
