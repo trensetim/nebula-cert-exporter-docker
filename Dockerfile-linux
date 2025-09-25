@@ -36,6 +36,10 @@ RUN ln -s ${INSTALL_DIR} /opt/nebula-exporter/latest
 # link binaries to /usr/local/bin
 RUN ln -s /opt/nebula-exporter/latest/nebula-exporter /usr/local/bin
 
+# install dependencies
+COPY ./requirements.txt .
+RUN pip install -r requirements.txt
+
 # copy nebula binaries
 ENV BINARIES_LOCATION=/usr/local/bin
 COPY --from=build /usr/bin/nebula /usr/local/bin/nebula
