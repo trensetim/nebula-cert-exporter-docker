@@ -25,7 +25,6 @@ ARG BIND_PORT=8080
 # create application directory
 RUN mkdir -p ${INSTALL_DIR}
 WORKDIR ${INSTALL_DIR}
-USER ${USER}
 
 # provide mountpoint for the certs to inspect
 RUN mkdir -p ${CERTS_DIRECTORY}
@@ -52,5 +51,10 @@ RUN ln -s main.py ${INSTALL_DIR}/nebula-exporter
 ENV BIND_IP=${BIND_IP}
 ENV BIND_PORT=${BIND_PORT}
 EXPOSE ${BIND_PORT}/tcp
+
+# transfer ownership to user
+RUN chown -R ${USER} ${INSTALL_DIR}
+RUN chown -R ${USER} ${CERTS_DIRECTORY}
+USER ${USER}
 
 ENTRYPOINT ["/usr/local/bin/nebula-exporter"]
