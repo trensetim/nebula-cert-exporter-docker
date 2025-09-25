@@ -8,11 +8,11 @@ ARG NEBULA_VERSION=1.9.4
 #   i386 = 386
 ARG ARCH=amd64
 
-FROM --platform=${BUILDPLATFORM} docker-registry.timtrense.com/tim/nebula-docker:${NEBULA_VERSION}-linux-${ARCH} AS build
+FROM docker-registry.timtrense.com/tim/nebula-docker:${NEBULA_VERSION}-linux-${ARCH} AS build
 ARG NEBULA_VERSION
 ARG ARCH
 
-FROM --platform=${BUILDPLATFORM} python:3-alpine
+FROM python:3-alpine
 ARG VERSION
 ARG NEBULA_VERSION
 ARG ARCH
