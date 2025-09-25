@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+from typing import Generator, Iterable
 import re
 from http_server import HttpRequest, HttpResponse, HTTPStatus, HttpParseException
 from nebula_cli import NebulaCli
@@ -25,33 +26,29 @@ class NebulaExporter:
         self.cli = cli
         self.certs_directory = certs_directory
 
-    def on_metrics(self, cert_path: str) -> list[Metric]:
-        # Implement your metrics generation logic here
+    def on_metrics(self, cert_path: str) -> Generator[Metric]:
         cert = self.cli.load_nebula_cert(self.certs_directory + "/" + cert_path)
-        metrics = [
-            Metric(
+        yield Metric(
                 name="nebula_cert_not_before_timestamp",
                 metric_type="gauge",
                 description="The timestamp when the certificate becomes valid",
                 labels={"cert": cert.name, "fingerprint": cert.fingerprint},
                 value=cert.not_before.timestamp()
-            ),
-            Metric(
+            )
+        yield Metric(
                 name="nebula_cert_not_after_timestamp",
                 metric_type="gauge",
                 description="The timestamp when the certificate expires",
                 labels={"cert": cert.name, "fingerprint": cert.fingerprint},
                 value=cert.not_after.timestamp()
-            ),
-            Metric(
+            )
+        yield Metric(
                 name="nebula_cert_is_ca",
                 metric_type="gauge",
                 description="Whether the certificate is a CA certificate",
                 labels={"cert": cert.name, "fingerprint": cert.fingerprint},
                 value=1.0 if cert.is_ca else 0.0
             )
-        ]
-        return metrics
 
 class NebulaExporterHttpHandler:
     exporter: NebulaExporter
@@ -82,7 +79,7 @@ class NebulaExporterHttpHandler:
 
         return target
 
-    def _render(self, metrics: list[Metric]) -> str:
+    def _render(self, metrics: Iterable[Metric]) -> str:
         lines = []
         for metric in metrics:
             if metric.description:
