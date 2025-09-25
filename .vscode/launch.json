@@ -9,7 +9,7 @@
         "console": "integratedTerminal",
         "env": {
           "BIND_IP": "0.0.0.0",
-          "BIND_PORT": "8080",
+          "BIND_PORT": "9114",
           "BINARIES_LOCATION": "./build/bin",
           "CERTS_DIRECTORY": "./build/test/generated-certs"
         }

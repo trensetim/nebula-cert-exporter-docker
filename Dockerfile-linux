@@ -20,7 +20,7 @@ ARG INSTALL_DIR=/opt/nebula-exporter/${VERSION}
 ARG CERTS_DIRECTORY=/nebula-certs
 ARG USER="1001:1001"
 ARG BIND_IP=0.0.0.0
-ARG BIND_PORT=8080
+ARG BIND_PORT=9114
 
 # create application directory
 RUN mkdir -p ${INSTALL_DIR}
