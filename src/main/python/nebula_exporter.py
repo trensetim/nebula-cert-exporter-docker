@@ -7,6 +7,8 @@ from nebula_cli import NebulaCert, NebulaCli
 from prometheus_client.core import Metric, GaugeMetricFamily, InfoMetricFamily
 from prometheus_client.registry import Collector
 
+DEFAULT_PREFIX = "nebulacertificate"
+
 class NebulaCertFilefilter:
     @abstractmethod
     def matches(self, path: str) -> bool:
@@ -36,59 +38,59 @@ class NebulaMetricFamilySet:
     subnet: InfoMetricFamily
     group: InfoMetricFamily
 
-    def __init__(self):
+    def __init__(self, prefix: str = DEFAULT_PREFIX):
         self.file_read_error = GaugeMetricFamily(
-            name="nebulacertificate_file_read_error",
+            name=f"{prefix}_file_read_error",
             unit="info",
             documentation="Information metric whether an error occurred while reading the certificate file",
             labels=["path", "error"]
         )
         self.file_size = GaugeMetricFamily(
-            name="nebulacertificate_file_size",
+            name=f"{prefix}_file_size",
             unit="bytes",
             documentation="The size of the certificate file in bytes",
             labels=["path"]
         )
         self.file_mtime = GaugeMetricFamily(
-            name="nebulacertificate_file_mtime",
+            name=f"{prefix}_file_mtime",
             unit="seconds",
             documentation="The last modification time of the certificate file",
             labels=["path"]
         )
         self.name = InfoMetricFamily(
-            name="nebulacertificate_name",
+            name=f"{prefix}_name",
             documentation="The certified subject name",
             labels=NebulaMetricFamilySet._labels
         )
         self.not_before = GaugeMetricFamily(
-            name="nebulacertificate_not_before_timestamp",
+            name=f"{prefix}_not_before_timestamp",
             documentation="The timestamp when the certificate becomes valid",
             unit="seconds",
             labels=NebulaMetricFamilySet._labels
         )
         self.not_after = GaugeMetricFamily(
-            name="nebulacertificate_not_after_timestamp",
+            name=f"{prefix}_not_after_timestamp",
             documentation="The timestamp when the certificate expires",
             unit="seconds",
             labels=NebulaMetricFamilySet._labels
         )
         self.is_ca = GaugeMetricFamily(
-            name="nebulacertificate_is_ca",
+            name=f"{prefix}_is_ca",
             documentation="Whether the certificate is a CA certificate",
             labels=NebulaMetricFamilySet._labels
         )
         self.ip = InfoMetricFamily(
-            name="nebulacertificate_ip",
+            name=f"{prefix}_ip",
             documentation="The certified IP address",
             labels=NebulaMetricFamilySet._labels + ["ip"]
         )
         self.subnet = InfoMetricFamily(
-            name="nebulacertificate_subnet",
+            name=f"{prefix}_subnet",
             documentation="One of the certified subnets",
             labels=NebulaMetricFamilySet._labels + ["subnet"]
         )
         self.group = InfoMetricFamily(
-            name="nebulacertificate_group",
+            name=f"{prefix}_group",
             documentation="One of the groups the certificate belongs to",
             labels=NebulaMetricFamilySet._labels + ["group"]
         )
@@ -142,11 +144,13 @@ class NebulaMetricFamilySet:
 class NebulaExporter(Collector):
     certs_directory: str = "."
     certs_filefilter: NebulaCertFilefilter = DefaultNebulaCertFilefilter()
+    prefix: str
     cli: NebulaCli
 
-    def __init__(self, cli: NebulaCli, certs_directory: str = "."):
+    def __init__(self, cli: NebulaCli, certs_directory: str = ".", prefix: str = DEFAULT_PREFIX):
         self.cli = cli
         self.certs_directory = certs_directory
+        self.prefix = prefix
 
     def _process_cert(self, full_path: str, metrics: NebulaMetricFamilySet):
         relative_path = os.path.relpath(full_path, self.certs_directory)
@@ -177,6 +181,6 @@ class NebulaExporter(Collector):
                 self._process_cert(path, metrics)
 
     def collect(self) -> Generator[Metric, None, None]:
-        metrics = NebulaMetricFamilySet()
+        metrics = NebulaMetricFamilySet(self.prefix)
         self._walk_certs(metrics)
         yield from metrics.all()
