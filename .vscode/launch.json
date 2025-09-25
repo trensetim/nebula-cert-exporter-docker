@@ -10,7 +10,8 @@
         "env": {
           "BIND_IP": "0.0.0.0",
           "BIND_PORT": "8080",
-          "BINARIES_LOCATION": "./build/bin"
+          "BINARIES_LOCATION": "./build/bin",
+          "CERTS_DIRECTORY": "./build/test/generated-certs"
         }
       }
     ]
