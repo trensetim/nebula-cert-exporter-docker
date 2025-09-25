@@ -32,6 +32,9 @@ class NebulaMetricFamilySet:
     not_before: GaugeMetricFamily
     not_after: GaugeMetricFamily
     is_ca: GaugeMetricFamily
+    ip: InfoMetricFamily
+    subnet: InfoMetricFamily
+    group: InfoMetricFamily
 
     def __init__(self):
         self.file_read_error = GaugeMetricFamily(
@@ -74,6 +77,21 @@ class NebulaMetricFamilySet:
             documentation="Whether the certificate is a CA certificate",
             labels=NebulaMetricFamilySet._labels
         )
+        self.ip = InfoMetricFamily(
+            name="nebulacertificate_ip",
+            documentation="The certified IP address",
+            labels=NebulaMetricFamilySet._labels + ["ip"]
+        )
+        self.subnet = InfoMetricFamily(
+            name="nebulacertificate_subnet",
+            documentation="One of the certified subnets",
+            labels=NebulaMetricFamilySet._labels + ["subnet"]
+        )
+        self.group = InfoMetricFamily(
+            name="nebulacertificate_group",
+            documentation="One of the groups the certificate belongs to",
+            labels=NebulaMetricFamilySet._labels + ["group"]
+        )
 
     def _get_samples_labels(self, path: str, cert: NebulaCert) -> list[str]:
         return [path, cert.fingerprint]
@@ -91,6 +109,13 @@ class NebulaMetricFamilySet:
         self.not_before.add_metric(value=cert.not_before.timestamp(), labels=labels)
         self.not_after.add_metric(value=cert.not_after.timestamp(), labels=labels)
         self.is_ca.add_metric(value=1 if cert.is_ca else 0, labels=labels)
+        for ip in cert.ips:
+            self.ip.add_metric(value={"ip": ip},labels=labels)
+        for subnet in cert.subnets:
+            self.subnet.add_metric(value={"subnet": subnet}, labels=labels)
+        for group in cert.groups:
+            self.group.add_metric(value={"group": group}, labels=labels)
+        self.name.add_metric(value={"name": cert.name}, labels=labels)
         self.file_read_error.add_metric(value=0, labels=([filepath, ""]))
 
     def add_error(self, filepath: str, error: Exception):
@@ -110,6 +135,9 @@ class NebulaMetricFamilySet:
         yield self.not_before
         yield self.not_after
         yield self.is_ca
+        yield self.ip
+        yield self.subnet
+        yield self.group
 
 class NebulaExporter(Collector):
     certs_directory: str = "."

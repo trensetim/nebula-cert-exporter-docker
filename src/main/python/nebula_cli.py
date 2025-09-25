@@ -92,7 +92,7 @@ class NebulaCli:
         cert.issuer = details.get("issuer", None)
         cert.public_key = details["publicKey"]
         cert.curve = cert_data.get("curve", None)
-        cert.ips = cert_data.get("ips", [])
-        cert.groups = cert_data.get("groups", [])
-        cert.subnets = cert_data.get("subnets", [])
+        cert.ips = details.get("ips", [])
+        cert.groups = details.get("groups", [])
+        cert.subnets = details.get("subnets", [])
         return cert
