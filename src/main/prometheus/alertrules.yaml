@@ -1,0 +1,27 @@
+groups:
+- name: node
+  rules:
+  - alert: nebula-cert-expiring
+    expr: (nebulacertificate_not_after_timestamp_seconds - time()) / 3600 / 24 < 14
+    for: 4h
+    annotations:
+      summary: Nebula Certificate nearing expiry
+      description: "{{ $labels.instance }} Nebula Certificate {{ $labels.path }} has less than 14d remaining validity"
+  - alert: nebula-cert-read-error
+    expr: nebulacertificate_file_read_error_info > 0
+    for: 1m
+    annotations:
+      summary: Nebula Certificate Read Error
+      description: "{{ $labels.instance }} Nebula Certificate {{ $labels.path }} cannot be read, because: {{ $labels.error }}"
+  - alert: nebula-cert-small
+    expr: nebulacertificate_file_size_bytes < 100
+    for: 1h
+    annotations:
+      summary: Nebula Certificate File too small
+      description: "{{ $labels.instance }} Nebula Certificate {{ $labels.path }} file is suspiciously small: {{ $value }} Bytes (Should be ca. 100-500B)"
+  - alert: nebula-cert-huge
+    expr: nebulacertificate_file_size_bytes > 1000
+    for: 1h
+    annotations:
+      summary: Nebula Certificate File too big
+      description: "{{ $labels.instance }} Nebula Certificate {{ $labels.path }} file is suspiciously large: {{ $value }} Bytes (Should be ca. 100-500B)"

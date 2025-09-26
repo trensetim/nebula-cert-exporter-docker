@@ -85,3 +85,8 @@ On all non-`file_`-metrics, there are the following labels additionally:
 You can import a ready-made dashboard from [src/main/grafana/example.dashboard.json](./src/main/grafana/example.dashboard.json).
 
 ![Example Grafana Dashboard](./src/docs/example.grafanadashboard.screenshot.png)
+
+# Alertrules
+
+You can get some inspiration for your alertrules in [src/main/prometheus/alertrules.yaml](./src/main/prometheus/alertrules.yaml).
+These obviously should be adjusted to your use case and only target the standard parameters. For example, if you rotate your certificates daily with generated lifetimes of 7d, you will probably find the "14d remaining validity" default threshold too long.
