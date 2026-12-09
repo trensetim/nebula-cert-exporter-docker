@@ -61,4 +61,7 @@ RUN chown -R ${USER} ${INSTALL_DIR}
 RUN chown -R ${USER} ${CERTS_DIRECTORY}
 USER ${USER}
 
+# prevent output being stuck without a TTY
+ENV PYTHONUNBUFFERED="1"
+
 ENTRYPOINT ["/usr/local/bin/nebula-exporter"]
